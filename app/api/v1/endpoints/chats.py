@@ -310,13 +310,13 @@ async def websocket_endpoint(
         from app.core.security import verify_token
 
         decoded_token = verify_token(token)
-        firebase_uid = decoded_token.get("uid")
+        auth_id = decoded_token.get("uid")
     except Exception:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
     # Check user identity and room permissions
-    user_result = await db.execute(select(Profile).where(Profile.firebase_uid == firebase_uid))
+    user_result = await db.execute(select(Profile).where(Profile.auth_id == auth_id))
     user = user_result.scalars().first()
     if not user:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
@@ -376,36 +376,6 @@ async def websocket_endpoint(
                 "created_at": db_message.created_at.isoformat(),
             }
             await manager.broadcast(message_data, room_id)
-
-            # Trigger push notification if recipient is offline in this room
-            recipient_id = room.seller_id if user.id == room.buyer_id else room.buyer_id
-            if not manager.is_user_active_in_room(room_id, recipient_id):
-                recipient_res = await db.execute(select(Profile).where(Profile.id == recipient_id))
-                recipient = recipient_res.scalars().first()
-                if recipient and recipient.fcm_token:
-                    try:
-                        from firebase_admin import messaging
-
-                        fcm_msg = messaging.Message(
-                            notification=messaging.Notification(
-                                title=user.full_name,
-                                body=db_message.text[:100],
-                            ),
-                            data={
-                                "room_id": str(room_id),
-                                "sender_id": str(user.id),
-                            },
-                            token=recipient.fcm_token,
-                        )
-                        messaging.send(fcm_msg)
-                    except Exception as fcm_err:
-                        # Issue #34: Log FCM failures with context instead of silently swallowing
-                        logger.warning(
-                            "FCM push notification failed for recipient %s in room %s: %s",
-                            recipient_id,
-                            room_id,
-                            fcm_err,
-                        )
 
     except WebSocketDisconnect:
         manager.disconnect(websocket, room_id, user.id)

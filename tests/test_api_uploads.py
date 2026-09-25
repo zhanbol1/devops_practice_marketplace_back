@@ -34,7 +34,7 @@ class TestApiUploads(unittest.IsolatedAsyncioTestCase):
         global mock_profile
         async with TestingSessionLocal() as session:
             mock_profile = Profile(
-                firebase_uid="mock-uploader-uid",
+                auth_id="mock-uploader-uid",
                 email="uploader@ucentralasia.org",
                 full_name="Uploader Student",
             )
@@ -52,7 +52,7 @@ class TestApiUploads(unittest.IsolatedAsyncioTestCase):
         with TestClient(app) as client:
             image_content = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x01\x00\x60\x00\x60\x00\x00"
             files = {"file": ("test_item.jpg", io.BytesIO(image_content), "image/jpeg")}
-            # Mock storage upload so the test doesn't need real Firebase credentials
+            # Mock storage upload so the test doesn't need a running MinIO server
             mock_url = "https://storage.example.com/items/test.jpg"
             patch_target = "app.api.v1.endpoints.uploads.upload_image_to_storage"
             with patch(patch_target, new_callable=AsyncMock, return_value=mock_url):

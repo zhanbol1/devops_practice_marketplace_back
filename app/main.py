@@ -59,22 +59,7 @@ async def lifespan(app: FastAPI):
     logger.info(f"Application Mode      : {os.getenv('ENVIRONMENT', 'local').upper()}")
     logger.info(f"Debug Mode            : {os.getenv('DEBUG', 'false').upper()}")
 
-    # 2. Log Firebase emulator status
-    firestore_host = os.getenv("FIRESTORE_EMULATOR_HOST")
-    auth_host = os.getenv("FIREBASE_AUTH_EMULATOR_HOST")
-    gcp_project = os.getenv("GCP_PROJECT")
-
-    if firestore_host or auth_host:
-        logger.info("-" * 40)
-        logger.info("Firebase Emulator Status:")
-        if firestore_host:
-            logger.info(f"  Firestore Emulator : {firestore_host}")
-        if auth_host:
-            logger.info(f"  Auth Emulator      : {auth_host}")
-        if gcp_project:
-            logger.info(f"  GCP Project ID     : {gcp_project}")
-
-    # 3. Log Database Configuration and check connection
+    # 2. Log Database Configuration and check connection
     db_url = async_engine.url
     # Mask password in URL if present
     masked_url = db_url
@@ -182,7 +167,7 @@ async def health_check(db: AsyncSession = Depends(get_db)):
     return {
         "status": "healthy" if db_status == "connected" else "degraded",
         "database": {"status": db_status, **db_info},
-        "timestamp": os.getenv("GCP_PROJECT", "local"),
+        "environment": os.getenv("ENVIRONMENT", "local"),
         "version": "1.0.0",
     }
 

@@ -39,7 +39,7 @@ class TestApiFavorites(unittest.IsolatedAsyncioTestCase):
         global mock_user
         async with TestingSessionLocal() as session:
             mock_user = Profile(
-                firebase_uid="mock-favorites-user",
+                auth_id="mock-favorites-user",
                 email="favorite.student@ucentralasia.org",
                 full_name="Favorite Student",
             )
@@ -61,7 +61,7 @@ class TestApiFavorites(unittest.IsolatedAsyncioTestCase):
         # Create another user's item
         async with TestingSessionLocal() as session:
             other_user = Profile(
-                firebase_uid="mock-other-uid",
+                auth_id="mock-other-uid",
                 email="other@ucentralasia.org",
                 full_name="Other Student",
             )
@@ -152,7 +152,7 @@ class TestApiFavorites(unittest.IsolatedAsyncioTestCase):
     async def test_favorite_pagination(self):
         async with TestingSessionLocal() as session:
             other_user = Profile(
-                firebase_uid="mock-seller-2",
+                auth_id="mock-seller-2",
                 email="seller2@ucentralasia.org",
                 full_name="Seller Two",
             )

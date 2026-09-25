@@ -24,7 +24,7 @@ class ProfileResponse(ProfileBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    firebase_uid: str
+    auth_id: str
     email: str
     avatar_url: str | None = None
     fcm_token: str | None = None

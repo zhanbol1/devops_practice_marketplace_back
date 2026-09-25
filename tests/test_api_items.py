@@ -15,7 +15,7 @@ from app.main import app
 
 # Global active user profile
 mock_user = Profile(
-    firebase_uid="mock-firebase-uid-items-owner",
+    auth_id="mock-items-owner",
     email="owner.student@ucentralasia.org",
     full_name="Owner Student",
     items=[],
@@ -37,7 +37,7 @@ class TestApiItems(unittest.IsolatedAsyncioTestCase):
         global mock_user
         async with TestingSessionLocal() as session:
             mock_user = Profile(
-                firebase_uid="mock-firebase-uid-items-owner",
+                auth_id="mock-items-owner",
                 email="owner.student@ucentralasia.org",
                 full_name="Owner Student",
                 items=[],
@@ -134,7 +134,7 @@ class TestApiItems(unittest.IsolatedAsyncioTestCase):
     async def test_update_item_by_non_owner(self):
         async with TestingSessionLocal() as session:
             other_user = Profile(
-                firebase_uid="other-uid", email="other@ucentralasia.org", full_name="Other Student", items=[]
+                auth_id="other-uid", email="other@ucentralasia.org", full_name="Other Student", items=[]
             )
             session.add(other_user)
             await session.commit()

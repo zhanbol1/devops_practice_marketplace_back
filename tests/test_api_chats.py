@@ -52,10 +52,10 @@ class TestApiChats(unittest.TestCase):
         global mock_buyer, mock_seller, mock_item
         async with TestingSessionLocal() as session:
             mock_buyer = Profile(
-                firebase_uid="mock-buyer-uid", email="buyer@ucentralasia.org", full_name="Buyer Student", items=[]
+                auth_id="mock-buyer-uid", email="buyer@ucentralasia.org", full_name="Buyer Student", items=[]
             )
             mock_seller = Profile(
-                firebase_uid="mock-seller-uid", email="seller@ucentralasia.org", full_name="Seller Student", items=[]
+                auth_id="mock-seller-uid", email="seller@ucentralasia.org", full_name="Seller Student", items=[]
             )
             session.add_all([mock_buyer, mock_seller])
             await session.commit()
@@ -149,7 +149,7 @@ class TestApiChats(unittest.TestCase):
             self.assertEqual(messages[0]["text"], "Hi, is this available?")
             self.assertEqual(messages[1]["text"], "Yes, it is!")
 
-    @patch("firebase_admin.auth.verify_id_token")
+    @patch("app.core.security.verify_token")
     def test_websocket_messaging(self, mock_verify):
         # Mock token payload
         mock_verify.return_value = {"uid": "mock-buyer-uid", "email": "buyer@ucentralasia.org"}

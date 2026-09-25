@@ -16,6 +16,7 @@ RUN uv sync --frozen --no-install-project
 COPY app /workspace/app
 COPY alembic /workspace/alembic
 COPY alembic.ini /workspace/alembic.ini
+COPY Caddyfile /workspace/Caddyfile
 
 # Set PATH to use the virtual environment binaries
 ENV PATH="/workspace/.venv/bin:$PATH"

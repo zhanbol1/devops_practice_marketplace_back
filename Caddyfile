@@ -1,0 +1,9 @@
+{$DOMAIN:localhost} {
+	handle_path /storage/* {
+		reverse_proxy minio:9000
+	}
+
+	handle {
+		reverse_proxy web:8000
+	}
+}

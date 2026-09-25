@@ -15,7 +15,7 @@ from app.main import app
 
 # Global mock profile instance
 mock_profile = Profile(
-    firebase_uid="mock-firebase-uid-123",
+    auth_id="mock-auth-id-123",
     email="test.student@ucentralasia.org",
     full_name="Test Student",
     items=[],
@@ -37,7 +37,7 @@ class TestApiProfiles(unittest.IsolatedAsyncioTestCase):
         global mock_profile
         async with TestingSessionLocal() as session:
             mock_profile = Profile(
-                firebase_uid="mock-firebase-uid-123",
+                auth_id="mock-auth-id-123",
                 email="test.student@ucentralasia.org",
                 full_name="Test Student",
                 items=[],
@@ -67,7 +67,7 @@ class TestApiProfiles(unittest.IsolatedAsyncioTestCase):
             data = response.json()
             self.assertEqual(data["email"], "test.student@ucentralasia.org")
             self.assertEqual(data["full_name"], "Test Student")
-            self.assertEqual(data["firebase_uid"], "mock-firebase-uid-123")
+            self.assertEqual(data["auth_id"], "mock-auth-id-123")
 
     def test_update_my_profile(self):
         with TestClient(app) as client:
@@ -94,7 +94,7 @@ class TestApiProfiles(unittest.IsolatedAsyncioTestCase):
     async def test_get_public_profile(self):
         async with TestingSessionLocal() as session:
             public_user = Profile(
-                firebase_uid="mock-firebase-uid-456",
+                auth_id="mock-auth-id-456",
                 email="another.student@ucentralasia.org",
                 full_name="Another Student",
             )
@@ -129,6 +129,6 @@ class TestApiProfiles(unittest.IsolatedAsyncioTestCase):
             data = response.json()
             self.assertEqual(data["full_name"], "Another Student")
             self.assertEqual(data["email"], "another.student@ucentralasia.org")
-            self.assertNotIn("firebase_uid", data)
+            self.assertNotIn("auth_id", data)
             self.assertEqual(len(data["items"]), 1)
             self.assertEqual(data["items"][0]["title"], "Active Laptop")
