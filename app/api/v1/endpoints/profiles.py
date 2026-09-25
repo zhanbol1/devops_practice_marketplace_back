@@ -9,7 +9,7 @@ from app.core.security import get_current_user
 from app.db.models import ItemStatus, Profile
 from app.db.session import get_db
 from app.schemas.item import ItemResponse
-from app.schemas.profile import FCMTokenUpdate, ProfilePublicResponse, ProfileResponse, ProfileUpdate
+from app.schemas.profile import ProfilePublicResponse, ProfileResponse, ProfileUpdate
 
 router = APIRouter()
 
@@ -34,20 +34,6 @@ async def update_my_profile(
     await db.commit()
 
     # Re-fetch profile with items eager loaded to prevent lazy loading errors
-    result = await db.execute(select(Profile).where(Profile.id == current_user.id).options(selectinload(Profile.items)))
-    return result.scalars().first()
-
-
-@router.post("/me/fcm-token", response_model=ProfileResponse)
-async def update_fcm_token(
-    fcm_in: FCMTokenUpdate,
-    current_user: Profile = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    current_user.fcm_token = fcm_in.fcm_token
-    db.add(current_user)
-    await db.commit()
-
     result = await db.execute(select(Profile).where(Profile.id == current_user.id).options(selectinload(Profile.items)))
     return result.scalars().first()
 

@@ -9,7 +9,7 @@ This file contains strict instructions and conventions for all AI coding agents 
 - **Package Manager**: `uv` (do NOT use `pip` or `poetry` directly).
 - **Database**: PostgreSQL (Asyncpg + SQLAlchemy 2.0).
 - **Database Migrations**: Alembic.
-- **Infrastructure**: Docker Compose, Caddy, PostgreSQL, and MinIO.
+- **Infrastructure**: Docker Compose, Caddy, PostgreSQL, and SeaweedFS (S3 API).
 
 ---
 

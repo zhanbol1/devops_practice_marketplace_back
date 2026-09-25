@@ -80,17 +80,6 @@ class TestApiProfiles(unittest.IsolatedAsyncioTestCase):
             data = response.json()
             self.assertEqual(data["full_name"], "Updated Name")
 
-    def test_update_fcm_token(self):
-        with TestClient(app) as client:
-            response = client.post(
-                "/api/v1/profiles/me/fcm-token",
-                headers={"Authorization": "Bearer mock-token"},
-                json={"fcm_token": "sample-fcm-token-abc-123"},
-            )
-            self.assertEqual(response.status_code, 200)
-            data = response.json()
-            self.assertEqual(data["fcm_token"], "sample-fcm-token-abc-123")
-
     async def test_get_public_profile(self):
         async with TestingSessionLocal() as session:
             public_user = Profile(

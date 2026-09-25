@@ -15,10 +15,6 @@ class ProfileUpdate(BaseModel):
     avatar_url: str | None = Field(None, max_length=1024)
 
 
-class FCMTokenUpdate(BaseModel):
-    fcm_token: str = Field(..., min_length=1, max_length=255)
-
-
 # Private view of profile (current user viewing themselves)
 class ProfileResponse(ProfileBase):
     model_config = ConfigDict(from_attributes=True)
@@ -27,7 +23,6 @@ class ProfileResponse(ProfileBase):
     auth_id: str
     email: str
     avatar_url: str | None = None
-    fcm_token: str | None = None
     created_at: datetime
     updated_at: datetime
     items: list[ItemResponse] = []

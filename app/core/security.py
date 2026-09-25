@@ -58,9 +58,7 @@ async def get_current_user(
             detail="Invalid or expired access token.",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
-    result = await db.execute(
-        select(Profile).where(Profile.auth_id == user_id).options(selectinload(Profile.items))
-    )
+    result = await db.execute(select(Profile).where(Profile.auth_id == user_id).options(selectinload(Profile.items)))
     profile = result.scalars().first()
     if not profile:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User account no longer exists.")

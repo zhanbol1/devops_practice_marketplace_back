@@ -36,11 +36,11 @@ def _detect_image_type(data: bytes) -> tuple[str, str] | None:
 
 
 def _upload(contents: bytes, object_name: str, content_type: str) -> str:
-    endpoint = os.getenv("MINIO_ENDPOINT", "minio:9000")
-    access_key = os.getenv("MINIO_ROOT_USER", "minioadmin")
-    secret_key = os.getenv("MINIO_ROOT_PASSWORD", "minioadmin")
-    bucket = os.getenv("MINIO_BUCKET", "marketplace")
-    secure = os.getenv("MINIO_SECURE", "false").lower() in ("1", "true", "yes")
+    endpoint = os.getenv("S3_ENDPOINT", "storage:8333")
+    access_key = os.getenv("S3_ACCESS_KEY", "localaccess")
+    secret_key = os.getenv("S3_SECRET_KEY", "localsecret")
+    bucket = os.getenv("S3_BUCKET", "marketplace")
+    secure = os.getenv("S3_SECURE", "false").lower() in ("1", "true", "yes")
     client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
     if not client.bucket_exists(bucket):
         client.make_bucket(bucket)
@@ -61,7 +61,7 @@ def _upload(contents: bytes, object_name: str, content_type: str) -> str:
         ),
     )
     client.put_object(bucket, object_name, io.BytesIO(contents), len(contents), content_type=content_type)
-    public_url = os.getenv("MINIO_PUBLIC_URL", "http://localhost/storage").rstrip("/")
+    public_url = os.getenv("S3_PUBLIC_URL", "http://localhost/storage").rstrip("/")
     return f"{public_url}/{bucket}/{object_name}"
 
 
