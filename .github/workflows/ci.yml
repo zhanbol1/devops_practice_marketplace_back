@@ -1,0 +1,54 @@
+name: CI — Lint & Test
+
+# CI runs on every pull request targeting main.
+# This is the "gate": if it fails, the PR shows a red X and (once you
+# enable branch protection) can't be merged. It intentionally does NOT
+# run on push to main — that's CD's job (see cd.yml), so we don't test
+# the same commit twice.
+on:
+  pull_request:
+    branches: [dev]
+
+jobs:
+  lint-and-test:
+    name: Python ${{ matrix.python-version }} — Lint & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12"]
+
+    env:
+      # Use SQLite for tests so no Postgres service is required in CI
+      DATABASE_URL: "sqlite+aiosqlite:///./test.db"
+      ENVIRONMENT: "test"
+      # Disable auth bypass in CI — tests use mock tokens explicitly
+      ALLOW_AUTH_BYPASS: "false"
+      PYTHONPATH: "."
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "latest"
+
+      - name: Install dependencies (including dev group)
+        run: uv sync --all-groups
+
+      - name: Run Ruff lint check
+        run: uv run ruff check .
+
+      - name: Run Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Run tests
+        run: uv run pytest --tb=short -q

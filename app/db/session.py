@@ -1,0 +1,78 @@
+import asyncio
+import os
+import sys
+from typing import AsyncGenerator, Generator
+
+from dotenv import find_dotenv, load_dotenv
+
+# Load environment variables from global .env
+# Avoid loading .env during test execution to prevent test database pollution
+if not any(runner in sys.modules for runner in ("pytest", "unittest")):
+    load_dotenv(find_dotenv())
+
+from sqlalchemy import create_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import sessionmaker
+
+DATABASE_URL_FALLBACK = "postgresql+psycopg://postgres@localhost:5432/marketplace"
+
+
+def get_database_url() -> str:
+    database_url = os.getenv("DATABASE_URL", DATABASE_URL_FALLBACK)
+    if database_url.startswith("postgres://"):
+        database_url = database_url.replace("postgres://", "postgresql://", 1)
+    elif database_url.startswith("postgresql+asyncpg://"):
+        database_url = database_url.replace("postgresql+asyncpg://", "postgresql+psycopg://", 1)
+    return database_url
+
+
+def get_async_database_url() -> str:
+    url = get_database_url()
+    # Convert psycopg or default postgresql schemes to asyncpg
+    if url.startswith("postgresql+psycopg://"):
+        return url.replace("postgresql+psycopg://", "postgresql+asyncpg://", 1)
+    elif url.startswith("postgresql://"):
+        return url.replace("postgresql://", "postgresql+asyncpg://", 1)
+    elif url.startswith("sqlite+pysqlite://"):
+        return url.replace("sqlite+pysqlite://", "sqlite+aiosqlite://", 1)
+    elif url.startswith("sqlite://"):
+        return url.replace("sqlite://", "sqlite+aiosqlite://", 1)
+    return url
+
+
+# Sync engine and sessionmaker (backward compatibility and migrations)
+engine = create_engine(get_database_url(), future=True)
+SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
+
+# Async engine and sessionmaker for FastAPI endpoints
+async_engine = create_async_engine(get_async_database_url(), echo=False)
+AsyncSessionLocal = async_sessionmaker(
+    bind=async_engine,
+    autocommit=False,
+    autoflush=False,
+    expire_on_commit=False,
+)
+
+
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    async with AsyncSessionLocal() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+        finally:
+            await asyncio.shield(session.close())
+
+
+def get_sync_db() -> Generator:
+    db = SessionLocal()
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()

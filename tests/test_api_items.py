@@ -1,0 +1,270 @@
+import os
+import unittest
+
+from fastapi.testclient import TestClient
+
+from tests.db_helper import TestingSessionLocal, engine, override_get_db
+
+os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///./test.db"
+
+from app.core.security import get_current_user
+from app.db.base import Base
+from app.db.models import Item, ItemStatus, Profile
+from app.db.session import get_db
+from app.main import app
+
+# Global active user profile
+mock_user = Profile(
+    firebase_uid="mock-firebase-uid-items-owner",
+    email="owner.student@ucentralasia.org",
+    full_name="Owner Student",
+    items=[],
+)
+
+
+async def override_get_current_user():
+    return mock_user
+
+
+class TestApiItems(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        app.dependency_overrides[get_current_user] = override_get_current_user
+        app.dependency_overrides[get_db] = override_get_db
+
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+
+        global mock_user
+        async with TestingSessionLocal() as session:
+            mock_user = Profile(
+                firebase_uid="mock-firebase-uid-items-owner",
+                email="owner.student@ucentralasia.org",
+                full_name="Owner Student",
+                items=[],
+            )
+            session.add(mock_user)
+            await session.commit()
+
+            # Reload mock_user with items eagerly loaded
+            from sqlalchemy.future import select
+            from sqlalchemy.orm import selectinload
+
+            result = await session.execute(
+                select(Profile).where(Profile.id == mock_user.id).options(selectinload(Profile.items))
+            )
+            mock_user = result.scalars().first()
+
+    async def asyncTearDown(self):
+        app.dependency_overrides.clear()
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.drop_all)
+        await engine.dispose()
+
+    def test_create_item(self):
+        with TestClient(app) as client:
+            item_data = {
+                "title": "UCA Textbook",
+                "description": "Calculus textbook in good condition",
+                "price": 45.50,
+                "images": ["http://example.com/book.jpg"],
+                "category": "Textbooks",
+            }
+            response = client.post(
+                "/api/v1/items",
+                headers={"Authorization": "Bearer mock-token"},
+                json=item_data,
+            )
+            self.assertEqual(response.status_code, 201)
+            data = response.json()
+            self.assertEqual(data["title"], "UCA Textbook")
+            self.assertEqual(float(data["price"]), 45.50)
+            self.assertEqual(data["images"], ["http://example.com/book.jpg"])
+            self.assertEqual(data["category"], "Textbooks")
+            self.assertEqual(data["status"], "active")
+
+    def test_create_item_invalid_price(self):
+        with TestClient(app) as client:
+            item_data = {"title": "Invalid Price Item", "price": -10.00, "images": []}
+            response = client.post(
+                "/api/v1/items",
+                headers={"Authorization": "Bearer mock-token"},
+                json=item_data,
+            )
+            self.assertEqual(response.status_code, 422)
+
+    async def test_get_item(self):
+        async with TestingSessionLocal() as session:
+            item = Item(
+                seller_id=mock_user.id,
+                title="Test Item",
+                description="Test Desc",
+                price=10.00,
+                status=ItemStatus.active,
+                images=[],
+            )
+            session.add(item)
+            await session.commit()
+            item_id = item.id
+
+        with TestClient(app) as client:
+            response = client.get(f"/api/v1/items/{item_id}")
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertEqual(data["title"], "Test Item")
+
+    async def test_update_item_by_owner(self):
+        async with TestingSessionLocal() as session:
+            item = Item(seller_id=mock_user.id, title="Test Item", price=10.00, status=ItemStatus.active, images=[])
+            session.add(item)
+            await session.commit()
+            item_id = item.id
+
+        with TestClient(app) as client:
+            response = client.put(
+                f"/api/v1/items/{item_id}",
+                headers={"Authorization": "Bearer mock-token"},
+                json={"title": "Updated Title", "price": 15.00, "category": "Electronics"},
+            )
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertEqual(data["title"], "Updated Title")
+            self.assertEqual(float(data["price"]), 15.00)
+            self.assertEqual(data["category"], "Electronics")
+
+    async def test_update_item_by_non_owner(self):
+        async with TestingSessionLocal() as session:
+            other_user = Profile(
+                firebase_uid="other-uid", email="other@ucentralasia.org", full_name="Other Student", items=[]
+            )
+            session.add(other_user)
+            await session.commit()
+
+            item = Item(
+                seller_id=other_user.id, title="Other User Item", price=20.00, status=ItemStatus.active, images=[]
+            )
+            session.add(item)
+            await session.commit()
+            item_id = item.id
+
+        with TestClient(app) as client:
+            response = client.put(
+                f"/api/v1/items/{item_id}",
+                headers={"Authorization": "Bearer mock-token"},
+                json={"title": "Hack Title"},
+            )
+            self.assertEqual(response.status_code, 403)
+
+    async def test_delete_item_by_owner(self):
+        async with TestingSessionLocal() as session:
+            item = Item(
+                seller_id=mock_user.id, title="Disposable Item", price=10.00, status=ItemStatus.active, images=[]
+            )
+            session.add(item)
+            await session.commit()
+            item_id = item.id
+
+        with TestClient(app) as client:
+            response = client.delete(
+                f"/api/v1/items/{item_id}",
+                headers={"Authorization": "Bearer mock-token"},
+            )
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertEqual(data["status"], "archived")
+
+    async def test_list_items_search_filter_pagination(self):
+        async with TestingSessionLocal() as session:
+            item1 = Item(
+                seller_id=mock_user.id,
+                title="Apple MacBook",
+                description="M1 chip laptop, 8GB RAM",
+                price=800.00,
+                status=ItemStatus.active,
+                images=[],
+                category="Electronics",
+            )
+            item2 = Item(
+                seller_id=mock_user.id,
+                title="Google Pixel Phone",
+                description="Good camera phone",
+                price=400.00,
+                status=ItemStatus.active,
+                images=[],
+                category="Electronics",
+            )
+            item3 = Item(
+                seller_id=mock_user.id,
+                title="Cheap Apple iPhone",
+                description="Used phone",
+                price=200.00,
+                status=ItemStatus.active,
+                images=[],
+                category="Mobile",
+            )
+            item4 = Item(
+                seller_id=mock_user.id,
+                title="Sold Laptop",
+                description="Already sold",
+                price=500.00,
+                status=ItemStatus.sold,
+                images=[],
+                category="Electronics",
+            )
+            session.add_all([item1, item2, item3, item4])
+            await session.commit()
+
+        with TestClient(app) as client:
+            # 1. Test basic listing (should only return active items)
+            response = client.get("/api/v1/items")
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertEqual(len(data), 3)
+
+            # 2. Test search filter (case-insensitive) using q
+            response = client.get("/api/v1/items?q=apple")
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertEqual(len(data), 2)
+            titles = {item["title"] for item in data}
+            self.assertIn("Apple MacBook", titles)
+            self.assertIn("Cheap Apple iPhone", titles)
+
+            # 3. Test filter by category
+            response = client.get("/api/v1/items?category=Electronics")
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertEqual(len(data), 2)
+            titles = {item["title"] for item in data}
+            self.assertIn("Apple MacBook", titles)
+            self.assertIn("Google Pixel Phone", titles)
+
+            # 4. Test price range filter using price_min and price_max
+            response = client.get("/api/v1/items?price_min=300&price_max=900")
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertEqual(len(data), 2)
+            titles = {item["title"] for item in data}
+            self.assertIn("Apple MacBook", titles)
+            self.assertIn("Google Pixel Phone", titles)
+
+            # 5. Test price range filter using min_price and max_price
+            response = client.get("/api/v1/items?min_price=300&max_price=900")
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertEqual(len(data), 2)
+
+            # 6. Test sorting by price
+            response = client.get("/api/v1/items?sort_by=price_asc")
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertEqual(float(data[0]["price"]), 200.00)
+            self.assertEqual(float(data[1]["price"]), 400.00)
+            self.assertEqual(float(data[2]["price"]), 800.00)
+
+            # 7. Test pagination
+            response = client.get("/api/v1/items?limit=2&offset=1&sort_by=price_asc")
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertEqual(len(data), 2)
+            self.assertEqual(float(data[0]["price"]), 400.00)
+            self.assertEqual(float(data[1]["price"]), 800.00)

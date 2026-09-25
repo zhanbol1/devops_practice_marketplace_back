@@ -1,0 +1,29 @@
+# VSCode Workspace file
+marketplace-Backend.code-workspace
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Environments
+.env
+.env.local
+.env.*.local
+.env.secret
+functions/.env.*
+.venv/
+functions/venv/
+
+# Python build & metadata
+*.egg-info/
+dist/
+build/
+
+# Database files
+test.db
+*.db
+*.db-journal
+
+# Firebase emulator logs
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
