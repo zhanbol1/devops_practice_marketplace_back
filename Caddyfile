@@ -1,4 +1,4 @@
-{$DOMAIN:localhost} {
+{$DOMAIN:http://localhost} {
 	handle_path /storage/* {
 		reverse_proxy storage:8333
 	}

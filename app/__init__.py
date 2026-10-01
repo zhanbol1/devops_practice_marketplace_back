@@ -1,1 +1,1 @@
-"""Application package for non-Cloud-Functions backend modules."""
+"""Application package for the self-hosted marketplace API."""

@@ -10,6 +10,13 @@ Copy the environment template:
 Copy-Item .env.example .env
 ```
 
+For local HTTP access, use `DOMAIN=http://localhost` in `.env` (as in the template).
+A bare hostname enables Caddy automatic HTTPS and redirects HTTP requests; use your
+public hostname without a scheme when configuring production HTTPS.
+For Android emulators or physical devices, use `DOMAIN=:80` to accept local
+requests addressed to the emulator alias or the computer’s LAN IP. After changing
+`DOMAIN`, rerun `docker compose up -d` to recreate Caddy with the new environment.
+
 Start the stack and apply database migrations:
 
 ```powershell
