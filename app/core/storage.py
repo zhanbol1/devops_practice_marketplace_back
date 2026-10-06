@@ -1,6 +1,7 @@
 import asyncio
 import io
 import json
+import logging
 import os
 import uuid
 
@@ -10,6 +11,8 @@ from minio.error import S3Error
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
+
+logger = logging.getLogger("uvicorn.error")
 
 # Magic byte signatures for supported image formats
 _IMAGE_SIGNATURES: list[tuple[bytes, str, str]] = [
@@ -81,4 +84,10 @@ async def upload_image_to_storage(file: UploadFile) -> str:
     try:
         return await asyncio.to_thread(_upload, contents, object_name, content_type)
     except S3Error as exc:
+        logger.exception(
+            "Image upload failed in object storage (code=%s, message=%s, resource=%s)",
+            exc.code,
+            exc.message,
+            exc.resource,
+        )
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Image upload failed.") from exc
