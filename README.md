@@ -1,38 +1,38 @@
 # Marketplace Backend
 
-Self-hosted marketplace API built with FastAPI, PostgreSQL, SeaweedFS object storage, JWT authentication, and Caddy.
+Self-hosted marketplace API built with FastAPI, PostgreSQL, SeaweedFS object
+storage, JWT authentication, and Caddy. The production Compose stack also builds
+and serves the sibling Flutter web application.
 
-## Local setup
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the complete VPS deployment guide.
 
-Copy the environment template:
+## Production setup
+
+Copy the environment template and replace every placeholder:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-For local HTTP access, use `DOMAIN=http://localhost` in `.env` (as in the template).
-A bare hostname enables Caddy automatic HTTPS and redirects HTTP requests; use your
-public hostname without a scheme when configuring production HTTPS.
-For Android emulators or physical devices, use `DOMAIN=:80` to accept local
-requests addressed to the emulator alias or the computer’s LAN IP. After changing
-`DOMAIN`, rerun `docker compose up -d` to recreate Caddy with the new environment.
-
-Start the stack and apply database migrations:
+Set `PUBLIC_IP`, `ACME_EMAIL`, and all required credentials. Start the stack; the
+one-shot migration container applies database migrations before the API starts:
 
 ```powershell
 docker compose up -d --build
-docker compose exec web alembic -c /workspace/alembic.ini upgrade head
 ```
 
 Open:
 
-- API documentation: <http://localhost/docs>
-- Health check: <http://localhost/health>
-- API base: <http://localhost/api/v1>
+- Web application: `https://<PUBLIC_IP>`
+- API documentation: `https://<PUBLIC_IP>/docs`
+- Health check: `https://<PUBLIC_IP>/health`
+- API base: `https://<PUBLIC_IP>/api/v1`
 
 The containers are:
 
-- `caddy`: public entry point on port 80
+- `caddy`: public HTTPS entry point on ports 80 and 443
+- `frontend`: production Flutter web build served by Nginx
+- `migrate`: one-shot Alembic migration job
 - `web`: FastAPI backend
 - `db`: PostgreSQL
 - `storage`: SeaweedFS with an S3-compatible API
@@ -59,4 +59,5 @@ docker compose logs -f web
 docker compose down
 ```
 
-`.env` is ignored by Git. The template values are only for local development; replace all credentials before any public deployment.
+`.env` is ignored by Git. Template values are placeholders and must never be used
+as real credentials.

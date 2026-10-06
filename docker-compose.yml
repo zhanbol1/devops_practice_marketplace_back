@@ -1,10 +1,12 @@
+name: marketplace
+
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER:-marketplace}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_DB: ${POSTGRES_DB:-marketplace}
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -13,53 +15,95 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    networks:
+      - internal
 
   storage:
-    image: chrislusf/seaweedfs:latest
+    image: chrislusf/seaweedfs:4.48
     command: mini -dir=/data
     restart: unless-stopped
     environment:
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-localaccess}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-localsecret}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?S3_ACCESS_KEY is required}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY is required}
       S3_BUCKET: ${S3_BUCKET:-marketplace}
     volumes:
       - storage_data:/data
+    networks:
+      - internal
+
+  migrate:
+    build: .
+    restart: "no"
+    command: ["alembic", "-c", "/workspace/alembic.ini", "upgrade", "head"]
+    environment: &backend-environment
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-marketplace}:${POSTGRES_PASSWORD_URLENCODED:?POSTGRES_PASSWORD_URLENCODED is required}@db:5432/${POSTGRES_DB:-marketplace}
+      DATABASE_SYNC_URL: postgresql://${POSTGRES_USER:-marketplace}:${POSTGRES_PASSWORD_URLENCODED:?POSTGRES_PASSWORD_URLENCODED is required}@db:5432/${POSTGRES_DB:-marketplace}
+      ENVIRONMENT: production
+      DEBUG: "false"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-1440}
+      CORS_ALLOWED_ORIGINS: https://${PUBLIC_IP:?PUBLIC_IP is required}
+      S3_ENDPOINT: storage:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY is required}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY is required}
+      S3_BUCKET: ${S3_BUCKET:-marketplace}
+      S3_PUBLIC_URL: https://${PUBLIC_IP:?PUBLIC_IP is required}/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
 
   web:
     build: .
     restart: unless-stopped
-    environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-marketplace}
-      DATABASE_SYNC_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-marketplace}
-      ENVIRONMENT: ${ENVIRONMENT:-development}
-      DEBUG: ${DEBUG:-true}
-      JWT_SECRET: ${JWT_SECRET:-change-me-before-production}
-      S3_ENDPOINT: storage:8333
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-localaccess}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-localsecret}
-      S3_BUCKET: ${S3_BUCKET:-marketplace}
-      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-http://localhost/storage}
+    environment: *backend-environment
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       storage:
         condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+    networks:
+      - internal
+
+  frontend:
+    build:
+      context: ../devops_practice_marketplace_front
+    restart: unless-stopped
+    networks:
+      - internal
 
   caddy:
-    image: caddy:2-alpine
+    image: caddy:2.11.7-alpine
     restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
+      - "443:443/udp"
     environment:
-      DOMAIN: ${DOMAIN:-http://localhost}
+      SITE_ADDRESS: ${PUBLIC_IP:?PUBLIC_IP is required}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL is required}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      - web
-      - storage
+      web:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    networks:
+      - internal
+
+networks:
+  internal:
+    driver: bridge
 
 volumes:
   postgres_data:
