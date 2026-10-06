@@ -8,7 +8,10 @@ from app.db.models import ChatRoom, Item, Message, Profile  # noqa: F401
 from app.db.session import get_database_url
 
 config = context.config
-config.set_main_option("sqlalchemy.url", get_database_url())
+# ConfigParser reserves percent signs for interpolation. Database URLs with
+# percent-encoded credentials therefore need doubled percent signs while stored
+# in Alembic's configuration; ConfigParser converts them back when read.
+config.set_main_option("sqlalchemy.url", get_database_url().replace("%", "%%"))
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
