@@ -36,8 +36,11 @@ services:
     restart: "no"
     command: ["alembic", "-c", "/workspace/alembic.ini", "upgrade", "head"]
     environment: &backend-environment
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-marketplace}:${POSTGRES_PASSWORD_URLENCODED:?POSTGRES_PASSWORD_URLENCODED is required}@db:5432/${POSTGRES_DB:-marketplace}
-      DATABASE_SYNC_URL: postgresql://${POSTGRES_USER:-marketplace}:${POSTGRES_PASSWORD_URLENCODED:?POSTGRES_PASSWORD_URLENCODED is required}@db:5432/${POSTGRES_DB:-marketplace}
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: ${POSTGRES_USER:-marketplace}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      DB_NAME: ${POSTGRES_DB:-marketplace}
       ENVIRONMENT: production
       DEBUG: "false"
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}

@@ -29,10 +29,9 @@ chmod 600 .env
 nano .env
 ```
 
-Set the VPS address in `PUBLIC_IP`. `POSTGRES_PASSWORD_URLENCODED` must contain
-the percent-encoded form of `POSTGRES_PASSWORD` because it is embedded in a
-connection URL. For example, `/` becomes `%2F`, `+` becomes `%2B`, and `=` becomes
-`%3D`. Never commit `.env`.
+Set the VPS address in `PUBLIC_IP`. Database connection URLs are constructed by
+the application, so `POSTGRES_PASSWORD` may contain arbitrary generated
+characters. Never commit `.env`.
 
 The deployment uses Let's Encrypt's short-lived certificate profile to issue a
 publicly trusted certificate directly for the IP address. `ACME_EMAIL` is used
