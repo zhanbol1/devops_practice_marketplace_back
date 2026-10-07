@@ -67,6 +67,7 @@ class TestApiItems(unittest.IsolatedAsyncioTestCase):
                 "description": "Calculus textbook in good condition",
                 "price": 45.50,
                 "images": ["http://example.com/book.jpg"],
+                "image_positions": [{"x": 0.4, "y": -0.25}],
                 "category": "Textbooks",
             }
             response = client.post(
@@ -79,6 +80,7 @@ class TestApiItems(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(data["title"], "UCA Textbook")
             self.assertEqual(float(data["price"]), 45.50)
             self.assertEqual(data["images"], ["http://example.com/book.jpg"])
+            self.assertEqual(data["image_positions"], [{"x": 0.4, "y": -0.25}])
             self.assertEqual(data["category"], "Textbooks")
             self.assertEqual(data["status"], "active")
 
@@ -89,6 +91,19 @@ class TestApiItems(unittest.IsolatedAsyncioTestCase):
                 "/api/v1/items",
                 headers={"Authorization": "Bearer mock-token"},
                 json=item_data,
+            )
+            self.assertEqual(response.status_code, 422)
+
+    def test_create_item_rejects_more_than_ten_images(self):
+        with TestClient(app) as client:
+            response = client.post(
+                "/api/v1/items",
+                headers={"Authorization": "Bearer mock-token"},
+                json={
+                    "title": "Too many photos",
+                    "price": 10.00,
+                    "images": [f"http://example.com/{index}.jpg" for index in range(11)],
+                },
             )
             self.assertEqual(response.status_code, 422)
 

@@ -69,6 +69,7 @@ async def create_item(
         description=item_in.description,
         price=item_in.price,
         images=item_in.images,
+        image_positions=[position.model_dump() for position in item_in.image_positions],
         category=item_in.category,
         status=ItemStatus.active,
     )

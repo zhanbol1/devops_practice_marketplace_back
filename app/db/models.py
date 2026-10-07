@@ -65,6 +65,7 @@ class Item(Base):
     category: Mapped[str | None] = mapped_column(String(100), index=True, nullable=True)
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2), index=True, nullable=False)
     images: Mapped[list[str]] = mapped_column(ARRAY(String).with_variant(JSON, "sqlite"), nullable=False, default=list)
+    image_positions: Mapped[list[dict[str, float]]] = mapped_column(JSON, nullable=False, default=list)
     status: Mapped[ItemStatus] = mapped_column(
         Enum(ItemStatus, name="item_status"),
         default=ItemStatus.active,
