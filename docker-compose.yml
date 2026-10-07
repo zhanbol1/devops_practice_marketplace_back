@@ -32,6 +32,7 @@ services:
       - internal
 
   migrate:
+    image: ${BACKEND_IMAGE:-ghcr.io/zhanbol1/devops_practice_marketplace_back:test}
     build: .
     restart: "no"
     command: ["alembic", "-c", "/workspace/alembic.ini", "upgrade", "head"]
@@ -58,6 +59,7 @@ services:
       - internal
 
   web:
+    image: ${BACKEND_IMAGE:-ghcr.io/zhanbol1/devops_practice_marketplace_back:test}
     build: .
     restart: unless-stopped
     environment: *backend-environment
@@ -76,6 +78,7 @@ services:
       - internal
 
   frontend:
+    image: ${FRONTEND_IMAGE:-ghcr.io/zhanbol1/devops_practice_marketplace_front:test}
     build:
       context: ../devops_practice_marketplace_front
     restart: unless-stopped

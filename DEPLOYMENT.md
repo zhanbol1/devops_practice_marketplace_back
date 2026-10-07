@@ -73,6 +73,24 @@ its logs if the API does not start:
 docker compose logs migrate web caddy
 ```
 
+## Automatic deployment from GitHub Actions
+
+Pushes to the `test` branch run checks, publish the changed backend or frontend
+image to GHCR, and then update the VPS over SSH. Add these secrets to the
+`production` environment in both GitHub repositories:
+
+- `VPS_HOST`: VPS hostname or IP address
+- `VPS_USER`: SSH user that can run Docker Compose
+- `VPS_SSH_PRIVATE_KEY`: private key whose public key is authorized on the VPS
+- `VPS_HOST_FINGERPRINT`: expected SSH host-key fingerprint, such as
+  `SHA256:...`
+- `VPS_APP_DIR`: absolute path to `devops_practice_marketplace_back` on the VPS
+
+The backend workflow updates the `migrate` and `web` services, while the
+frontend workflow updates the `frontend` service. The workflows serialize VPS
+updates with a shared lock, recreate the Compose stack, wait for it to become
+healthy, and check the updated service inside its container.
+
 ## Back up
 
 Create regular off-server backups of both PostgreSQL and the `storage_data`
