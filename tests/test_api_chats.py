@@ -142,12 +142,18 @@ class TestApiChats(unittest.TestCase):
         room_id = asyncio.run(setup_data())
 
         with TestClient(app) as client:
+            rooms_response = client.get("/api/v1/chats", headers={"Authorization": "Bearer mock-token"})
+            self.assertEqual(rooms_response.json()[0]["unread_count"], 1)
+
             response = client.get(f"/api/v1/chats/{room_id}/messages", headers={"Authorization": "Bearer mock-token"})
             self.assertEqual(response.status_code, 200)
             messages = response.json()
             self.assertEqual(len(messages), 2)
             self.assertEqual(messages[0]["text"], "Hi, is this available?")
             self.assertEqual(messages[1]["text"], "Yes, it is!")
+
+            rooms_response = client.get("/api/v1/chats", headers={"Authorization": "Bearer mock-token"})
+            self.assertEqual(rooms_response.json()[0]["unread_count"], 0)
 
     @patch("app.core.security.verify_token")
     def test_websocket_messaging(self, mock_verify):

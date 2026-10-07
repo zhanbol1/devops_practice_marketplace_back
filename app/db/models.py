@@ -109,6 +109,8 @@ class ChatRoom(Base):
     # the room (and its history) stays intact for the other participant.
     buyer_deleted_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     seller_deleted_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    buyer_last_read_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    seller_last_read_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[DateTime] = mapped_column(
         DateTime(timezone=True),

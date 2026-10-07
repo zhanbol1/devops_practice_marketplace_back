@@ -40,6 +40,7 @@ class ChatRoomResponse(BaseModel):
     updated_at: datetime
     item: ItemResponse
     last_message: MessageResponse | None = None
+    unread_count: int = 0
 
 
 MessageResponse.model_rebuild()

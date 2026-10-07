@@ -161,6 +161,7 @@ async def create_chat_room(
         updated_at=room.updated_at,
         item=item,
         last_message=last_msg_resp,
+        unread_count=0,
     )
 
 
@@ -216,6 +217,15 @@ async def list_chats(
                 created_at=last_msg_data["created_at"],
             )
 
+        last_read_at = room.buyer_last_read_at if room.buyer_id == current_user.id else room.seller_last_read_at
+        unread_query = select(func.count(Message.id)).where(
+            Message.room_id == room.id,
+            Message.sender_id != current_user.id,
+        )
+        if last_read_at is not None:
+            unread_query = unread_query.where(Message.created_at > last_read_at)
+        unread_count = (await db.execute(unread_query)).scalar_one()
+
         response.append(
             ChatRoomResponse(
                 id=room.id,
@@ -226,6 +236,7 @@ async def list_chats(
                 updated_at=room.updated_at,
                 item=room.item,
                 last_message=last_msg_resp,
+                unread_count=unread_count,
             )
         )
     return response
@@ -292,7 +303,34 @@ async def get_chat_history(
     msg_result = await db.execute(
         select(Message).where(Message.room_id == room_id).order_by(Message.created_at.asc()).limit(limit).offset(offset)
     )
-    return msg_result.scalars().all()
+    messages = msg_result.scalars().all()
+    await _mark_room_read(room, current_user.id, db)
+    return messages
+
+
+async def _mark_room_read(room: ChatRoom, user_id: uuid.UUID, db: AsyncSession) -> None:
+    now = datetime.now(timezone.utc)
+    if room.buyer_id == user_id:
+        room.buyer_last_read_at = now
+    else:
+        room.seller_last_read_at = now
+    db.add(room)
+    await db.commit()
+
+
+@router.post("/{room_id}/read", status_code=status.HTTP_204_NO_CONTENT)
+async def mark_chat_read(
+    room_id: uuid.UUID,
+    current_user: Profile = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    room_result = await db.execute(select(ChatRoom).where(ChatRoom.id == room_id))
+    room = room_result.scalars().first()
+    if not room:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat room not found")
+    if room.buyer_id != current_user.id and room.seller_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to access this chat")
+    await _mark_room_read(room, current_user.id, db)
 
 
 @router.websocket("/{room_id}/ws")
