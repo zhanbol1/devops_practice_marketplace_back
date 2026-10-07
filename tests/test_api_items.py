@@ -127,6 +127,24 @@ class TestApiItems(unittest.IsolatedAsyncioTestCase):
             data = response.json()
             self.assertEqual(data["title"], "Test Item")
 
+    async def test_get_legacy_item_with_more_than_ten_images(self):
+        async with TestingSessionLocal() as session:
+            item = Item(
+                seller_id=mock_user.id,
+                title="Legacy Item",
+                price=10.00,
+                status=ItemStatus.active,
+                images=[f"http://example.com/{index}.jpg" for index in range(16)],
+            )
+            session.add(item)
+            await session.commit()
+            item_id = item.id
+
+        with TestClient(app) as client:
+            response = client.get(f"/api/v1/items/{item_id}")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(len(response.json()["images"]), 16)
+
     async def test_update_item_by_owner(self):
         async with TestingSessionLocal() as session:
             item = Item(seller_id=mock_user.id, title="Test Item", price=10.00, status=ItemStatus.active, images=[])

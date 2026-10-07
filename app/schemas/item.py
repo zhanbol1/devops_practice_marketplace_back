@@ -16,8 +16,8 @@ class ItemBase(BaseModel):
     title: str = Field(..., min_length=3, max_length=255)
     description: str | None = Field(None, max_length=2000)
     price: Decimal = Field(..., gt=Decimal("0.0"), decimal_places=2)
-    images: list[str] = Field(default_factory=list, max_length=10)
-    image_positions: list[ImagePosition] = Field(default_factory=list, max_length=10)
+    images: list[str] = Field(default_factory=list)
+    image_positions: list[ImagePosition] = Field(default_factory=list)
     category: str | None = Field(None, max_length=100)
 
     @field_validator("price")
@@ -33,7 +33,8 @@ class ItemBase(BaseModel):
 
 
 class ItemCreate(ItemBase):
-    pass
+    images: list[str] = Field(default_factory=list, max_length=10)
+    image_positions: list[ImagePosition] = Field(default_factory=list, max_length=10)
 
 
 class ItemUpdate(BaseModel):
