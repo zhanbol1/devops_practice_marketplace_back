@@ -1,5 +1,7 @@
 # Marketplace Backend
 
+[![Backend CI/CD](https://github.com/zhanbol1/devops_practice_marketplace_back/actions/workflows/ci-cd.yml/badge.svg?branch=test)](https://github.com/zhanbol1/devops_practice_marketplace_back/actions/workflows/ci-cd.yml)
+
 Self-hosted marketplace API built with FastAPI, PostgreSQL, SeaweedFS object
 storage, JWT authentication, and Caddy. The production Compose stack also builds
 and serves the sibling Flutter web application.
