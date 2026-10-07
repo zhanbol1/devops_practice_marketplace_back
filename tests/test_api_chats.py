@@ -2,6 +2,7 @@ import asyncio
 import json
 import os
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -123,6 +124,50 @@ class TestApiChats(unittest.TestCase):
             self.assertIsNotNone(data["last_message"])
             self.assertEqual(data["last_message"]["text"], "Hello, is this still available?")
             self.assertEqual(data["last_message"]["sender_id"], str(mock_buyer.id))
+
+    def test_chat_rooms_are_ordered_by_latest_message(self):
+        async def setup_data():
+            async with TestingSessionLocal() as session:
+                second_item = Item(
+                    seller_id=mock_seller.id,
+                    title="Second Item",
+                    price=25.00,
+                    status=ItemStatus.active,
+                    images=[],
+                )
+                session.add(second_item)
+                await session.commit()
+
+                older_room = ChatRoom(item_id=mock_item.id, buyer_id=mock_buyer.id, seller_id=mock_seller.id)
+                newer_room = ChatRoom(item_id=second_item.id, buyer_id=mock_buyer.id, seller_id=mock_seller.id)
+                session.add_all([older_room, newer_room])
+                await session.commit()
+
+                now = datetime.now(timezone.utc)
+                session.add_all(
+                    [
+                        Message(
+                            room_id=older_room.id,
+                            sender_id=mock_seller.id,
+                            text="Older",
+                            created_at=now - timedelta(minutes=2),
+                        ),
+                        Message(
+                            room_id=newer_room.id,
+                            sender_id=mock_seller.id,
+                            text="Newest",
+                            created_at=now,
+                        ),
+                    ]
+                )
+                await session.commit()
+
+        asyncio.run(setup_data())
+
+        with TestClient(app) as client:
+            response = client.get("/api/v1/chats", headers={"Authorization": "Bearer mock-token"})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual([room["last_message"]["text"] for room in response.json()], ["Newest", "Older"])
 
     def test_get_chat_history(self):
         # Create a room and some messages inside an async context run synchronously

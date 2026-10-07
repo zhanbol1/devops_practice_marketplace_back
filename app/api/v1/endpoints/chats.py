@@ -239,6 +239,10 @@ async def list_chats(
                 unread_count=unread_count,
             )
         )
+    response.sort(
+        key=lambda chat: chat.last_message.created_at if chat.last_message is not None else chat.updated_at,
+        reverse=True,
+    )
     return response
 
 
