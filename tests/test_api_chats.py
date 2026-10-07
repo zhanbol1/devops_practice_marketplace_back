@@ -169,6 +169,16 @@ class TestApiChats(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual([room["last_message"]["text"] for room in response.json()], ["Newest", "Older"])
 
+            newest_room_id = response.json()[0]["id"]
+            read_response = client.post(
+                f"/api/v1/chats/{newest_room_id}/read",
+                headers={"Authorization": "Bearer mock-token"},
+            )
+            self.assertEqual(read_response.status_code, 204)
+
+            response = client.get("/api/v1/chats", headers={"Authorization": "Bearer mock-token"})
+            self.assertEqual([room["last_message"]["text"] for room in response.json()], ["Older", "Newest"])
+
     def test_get_chat_history(self):
         # Create a room and some messages inside an async context run synchronously
         async def setup_data():
