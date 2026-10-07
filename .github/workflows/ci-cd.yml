@@ -123,6 +123,16 @@ jobs:
             printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
             docker compose config --quiet
             docker compose pull migrate web
-            docker compose up -d --no-build --remove-orphans --wait --wait-timeout 120
-            docker compose ps
-            docker compose exec -T web python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"
+            docker compose run --rm --no-deps migrate
+            docker compose up -d --no-deps --no-build web
+            for attempt in $(seq 1 24); do
+              if docker compose exec -T web python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"; then
+                break
+              fi
+              if [ "$attempt" -eq 24 ]; then
+                docker compose logs --tail=100 web
+                exit 1
+              fi
+              sleep 5
+            done
+            docker compose ps web

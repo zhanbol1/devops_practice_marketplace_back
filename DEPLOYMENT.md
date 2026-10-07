@@ -86,10 +86,10 @@ image to GHCR, and then update the VPS over SSH. Add these secrets to the
   `SHA256:...`
 - `VPS_APP_DIR`: absolute path to `devops_practice_marketplace_back` on the VPS
 
-The backend workflow updates the `migrate` and `web` services, while the
-frontend workflow updates the `frontend` service. The workflows serialize VPS
-updates with a shared lock, recreate the Compose stack, wait for it to become
-healthy, and check the updated service inside its container.
+The backend workflow runs `migrate` and updates only `web`, while the frontend
+workflow updates only `frontend`. The workflows serialize VPS updates with a
+shared lock, leave unrelated services untouched, wait for the updated service
+to become healthy, and check it inside its container.
 
 ## Back up
 
