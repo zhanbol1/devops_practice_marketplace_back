@@ -1,7 +1,7 @@
 # Production deployment on a VPS
 
 This deployment serves the Flutter web application, FastAPI, WebSockets, and
-uploaded images from one HTTPS public IP. PostgreSQL and SeaweedFS are reachable
+uploaded images from one HTTPS domain. PostgreSQL and SeaweedFS are reachable
 only through the private Docker network.
 
 ## Server prerequisites
@@ -29,13 +29,12 @@ chmod 600 .env
 nano .env
 ```
 
-Set the VPS address in `PUBLIC_IP`. Database connection URLs are constructed by
+Set the public hostname in `DOMAIN` and point its DNS record to the VPS. Database connection URLs are constructed by
 the application, so `POSTGRES_PASSWORD` may contain arbitrary generated
 characters. Never commit `.env`.
 
-The deployment uses Let's Encrypt's short-lived certificate profile to issue a
-publicly trusted certificate directly for the IP address. `ACME_EMAIL` is used
-for certificate account notices.
+Caddy automatically obtains and renews a publicly trusted TLS certificate for
+the configured domain. `ACME_EMAIL` is used for certificate account notices.
 
 ## Deploy
 
@@ -48,12 +47,12 @@ docker compose logs --tail=100 migrate web caddy
 ```
 
 The one-shot `migrate` container applies Alembic migrations before the API is
-allowed to start. Open `https://PUBLIC_IP` after Caddy obtains the certificate.
+allowed to start. Open `https://DOMAIN` after Caddy obtains the certificate.
 
 Verify the public service:
 
 ```bash
-curl --fail --show-error https://PUBLIC_IP/health
+curl --fail --show-error https://DOMAIN/health
 ```
 
 ## Update
@@ -86,7 +85,7 @@ image to GHCR, and then update the VPS over SSH. Add these secrets to the
   `SHA256:...`
 - `VPS_APP_DIR`: absolute path to `devops_practice_marketplace_back` on the VPS
 
-The backend workflow runs `migrate` and updates only `web`, while the frontend
+The backend workflow runs `migrate` and updates `web` and `caddy`, while the frontend
 workflow updates only `frontend`. The workflows serialize VPS updates with a
 shared lock, leave unrelated services untouched, wait for the updated service
 to become healthy, and check it inside its container.

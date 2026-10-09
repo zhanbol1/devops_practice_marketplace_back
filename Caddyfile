@@ -1,17 +1,8 @@
 {
 	email {$ACME_EMAIL}
-	# TLS clients do not send SNI when connecting to an IP literal. Select the
-	# managed IP certificate for those otherwise-empty ClientHello messages.
-	default_sni {$SITE_ADDRESS}
 }
 
 {$SITE_ADDRESS} {
-	tls {
-		issuer acme {
-			profile shortlived
-		}
-	}
-
 	encode zstd gzip
 
 	header {

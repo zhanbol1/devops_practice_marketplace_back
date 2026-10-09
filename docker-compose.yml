@@ -46,12 +46,12 @@ services:
       DEBUG: "false"
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-1440}
-      CORS_ALLOWED_ORIGINS: https://${PUBLIC_IP:?PUBLIC_IP is required}
+      CORS_ALLOWED_ORIGINS: https://${DOMAIN:?DOMAIN is required}
       S3_ENDPOINT: storage:8333
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY is required}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY is required}
       S3_BUCKET: ${S3_BUCKET:-marketplace}
-      S3_PUBLIC_URL: https://${PUBLIC_IP:?PUBLIC_IP is required}/storage
+      S3_PUBLIC_URL: https://${DOMAIN:?DOMAIN is required}/storage
     depends_on:
       db:
         condition: service_healthy
@@ -93,7 +93,7 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      SITE_ADDRESS: ${PUBLIC_IP:?PUBLIC_IP is required}
+      SITE_ADDRESS: ${DOMAIN:?DOMAIN is required}
       ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL is required}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro

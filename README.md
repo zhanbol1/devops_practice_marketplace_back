@@ -16,7 +16,8 @@ Copy the environment template and replace every placeholder:
 Copy-Item .env.example .env
 ```
 
-Set `PUBLIC_IP`, `ACME_EMAIL`, and all required credentials. Start the stack; the
+Set `DOMAIN`, `ACME_EMAIL`, and all required credentials. Point the domain's DNS
+record to the VPS, then start the stack; the
 one-shot migration container applies database migrations before the API starts:
 
 ```powershell
@@ -25,10 +26,10 @@ docker compose up -d --build
 
 Open:
 
-- Web application: `https://<PUBLIC_IP>`
-- API documentation: `https://<PUBLIC_IP>/docs`
-- Health check: `https://<PUBLIC_IP>/health`
-- API base: `https://<PUBLIC_IP>/api/v1`
+- Web application: `https://<DOMAIN>`
+- API documentation: `https://<DOMAIN>/docs`
+- Health check: `https://<DOMAIN>/health`
+- API base: `https://<DOMAIN>/api/v1`
 
 The containers are:
 
