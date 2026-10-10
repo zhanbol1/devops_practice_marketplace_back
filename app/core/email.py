@@ -11,8 +11,9 @@ class EmailDeliveryError(RuntimeError):
 
 class EmailSender:
     async def send_login_code(self, recipient: str, code: str, expires_minutes: int) -> None:
-        if os.getenv("EMAIL_PROVIDER", "").lower() != "resend":
-            raise EmailDeliveryError("EMAIL_PROVIDER must be configured as resend")
+        provider = os.getenv("EMAIL_PROVIDER", "").lower()
+        if provider != "resend":
+            raise EmailDeliveryError(f"Unsupported EMAIL_PROVIDER: {provider or '<unset>'}")
         await asyncio.to_thread(self._send_with_resend, recipient, code, expires_minutes)
 
     @staticmethod
@@ -41,8 +42,13 @@ class EmailSender:
             with urllib.request.urlopen(request, timeout=10) as response:
                 if response.status >= 300:
                     raise EmailDeliveryError(f"Resend returned HTTP {response.status}")
+        except urllib.error.HTTPError as exc:
+            response_body = exc.read(2048).decode(errors="replace")
+            raise EmailDeliveryError(f"Resend rejected the request (HTTP {exc.code}): {response_body}") from exc
         except (urllib.error.URLError, TimeoutError) as exc:
-            raise EmailDeliveryError("Unable to deliver the login email") from exc
+            raise EmailDeliveryError(
+                f"Unable to connect to Resend: {exc.reason if hasattr(exc, 'reason') else exc}"
+            ) from exc
 
 
 _email_sender = EmailSender()

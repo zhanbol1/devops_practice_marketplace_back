@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import logging
 import os
 import re
 import secrets
@@ -17,6 +18,7 @@ from app.db.models import EmailLoginChallenge, Profile
 from app.db.session import get_db
 
 router = APIRouter()
+logger = logging.getLogger("uvicorn.error")
 NAME_PATTERN = re.compile(r"^([a-zA-Z]+)\.([a-zA-Z]+)_\d+$")
 
 
@@ -118,6 +120,7 @@ async def request_email_code(
     try:
         await sender.send_login_code(email, code, expires_minutes)
     except EmailDeliveryError as exc:
+        logger.error("Login email delivery failed: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Unable to send login code."
         ) from exc
