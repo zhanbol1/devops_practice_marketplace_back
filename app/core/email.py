@@ -35,7 +35,13 @@ class EmailSender:
         request = urllib.request.Request(
             "https://api.resend.com/emails",
             data=json.dumps(payload).encode(),
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                # Cloudflare may reject urllib's default Python-urllib signature
+                # before the request reaches Resend (Cloudflare error 1010).
+                "User-Agent": "marketplace-backend/1.0",
+            },
             method="POST",
         )
         try:
