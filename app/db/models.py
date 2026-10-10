@@ -2,7 +2,20 @@ import enum
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import JSON, Column, DateTime, Enum, ForeignKey, Numeric, String, Table, Text, UniqueConstraint, func
+from sqlalchemy import (
+    JSON,
+    Column,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -49,6 +62,18 @@ class Profile(Base):
     )
     sent_messages: Mapped[list["Message"]] = relationship(back_populates="sender", cascade="all, delete-orphan")
     favorites: Mapped[list["Item"]] = relationship(secondary=user_favorites, back_populates="favorited_by")
+
+
+class EmailLoginChallenge(Base):
+    __tablename__ = "email_login_challenges"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), nullable=False)
+    attempts_remaining: Mapped[int] = mapped_column(Integer, nullable=False)
+    consumed_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class Item(Base):

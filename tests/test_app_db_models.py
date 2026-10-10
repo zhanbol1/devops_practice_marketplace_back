@@ -15,7 +15,10 @@ class TestAppDbModels(unittest.TestCase):
 
     def test_metadata_contains_expected_tables(self):
         table_names = set(Base.metadata.tables.keys())
-        self.assertEqual(table_names, {"profiles", "items", "chat_rooms", "messages", "user_favorites"})
+        self.assertEqual(
+            table_names,
+            {"profiles", "items", "chat_rooms", "messages", "user_favorites", "email_login_challenges"},
+        )
 
         chat_room = Base.metadata.tables["chat_rooms"]
         unique_names = {constraint.name for constraint in chat_room.constraints if getattr(constraint, "name", None)}

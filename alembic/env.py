@@ -4,7 +4,7 @@ from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 from app.db.base import Base
-from app.db.models import ChatRoom, Item, Message, Profile  # noqa: F401
+from app.db.models import ChatRoom, EmailLoginChallenge, Item, Message, Profile  # noqa: F401
 from app.db.session import get_database_url
 
 config = context.config
