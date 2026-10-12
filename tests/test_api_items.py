@@ -205,6 +205,43 @@ class TestApiItems(unittest.IsolatedAsyncioTestCase):
             data = response.json()
             self.assertEqual(data["status"], "archived")
 
+    async def test_admin_can_delete_another_users_item(self):
+        global mock_user
+        async with TestingSessionLocal() as session:
+            owner = Profile(
+                auth_id="listing-owner",
+                email="listing.owner@ucentralasia.org",
+                full_name="Listing Owner",
+                items=[],
+            )
+            admin = Profile(
+                auth_id="marketplace-admin",
+                email="uca_marketplace_admin@admin.com",
+                full_name="Marketplace Admin",
+                items=[],
+            )
+            session.add_all([owner, admin])
+            await session.flush()
+            item = Item(
+                seller_id=owner.id,
+                title="Moderated Item",
+                price=10.00,
+                status=ItemStatus.active,
+                images=[],
+            )
+            session.add(item)
+            await session.commit()
+            item_id = item.id
+            mock_user = admin
+
+        with TestClient(app) as client:
+            response = client.delete(
+                f"/api/v1/items/{item_id}",
+                headers={"Authorization": "Bearer mock-token"},
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["status"], "archived")
+
     async def test_list_items_search_filter_pagination(self):
         async with TestingSessionLocal() as session:
             item1 = Item(

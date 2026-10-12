@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
 
-from app.core.security import get_current_user
+from app.core.security import get_current_user, is_admin_email
 from app.db.models import Item, ItemStatus, Profile
 from app.db.session import get_db
 from app.schemas.item import ItemCreate, ItemResponse, ItemUpdate
@@ -139,7 +139,7 @@ async def delete_item(
             detail="Item not found",
         )
 
-    if item.seller_id != current_user.id:
+    if item.seller_id != current_user.id and not is_admin_email(current_user.email):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to archive this item",

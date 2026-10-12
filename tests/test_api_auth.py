@@ -51,25 +51,25 @@ class TestApiAuth(unittest.IsolatedAsyncioTestCase):
 
     def test_passwordless_login_creates_user_and_reuses_account(self):
         with TestClient(app) as client:
-            first = self._request_and_verify(client, "Somename.Surname_2026@example.com")
+            first = self._request_and_verify(client, "Somename.Surname_2026@ucentralasia.org")
             self.assertEqual(first.status_code, 200)
             self.assertTrue(first.json()["is_new_user"])
             self.assertTrue(first.json()["access_token"])
 
-            second = self._request_and_verify(client, "somename.surname_2026@example.com")
+            second = self._request_and_verify(client, "somename.surname_2026@ucentralasia.org")
             self.assertEqual(second.status_code, 200)
             self.assertFalse(second.json()["is_new_user"])
 
     async def test_name_is_derived_from_email(self):
         with TestClient(app) as client:
-            self._request_and_verify(client, "somename.surname_2026@example.com")
-            self._request_and_verify(client, "student123@example.com")
+            self._request_and_verify(client, "somename.surname_2026@ucentralasia.org")
+            self._request_and_verify(client, "student123@ucentralasia.org")
         async with TestingSessionLocal() as db:
             profiles = (await db.execute(select(Profile).order_by(Profile.email))).scalars().all()
             self.assertEqual({profile.full_name for profile in profiles}, {"Somename Surname", "student123"})
 
     async def test_wrong_code_decrements_attempts_and_code_is_single_use(self):
-        email = "student@example.com"
+        email = "student@ucentralasia.org"
         with TestClient(app) as client:
             self.assertEqual(client.post("/api/v1/auth/email/request", json={"email": email}).status_code, 202)
             wrong = client.post("/api/v1/auth/email/verify", json={"email": email, "code": "000000"})
@@ -88,5 +88,37 @@ class TestApiAuth(unittest.IsolatedAsyncioTestCase):
     def test_rejects_invalid_email_and_non_six_digit_code(self):
         with TestClient(app) as client:
             self.assertEqual(client.post("/api/v1/auth/email/request", json={"email": "invalid"}).status_code, 422)
-            response = client.post("/api/v1/auth/email/verify", json={"email": "student@example.com", "code": "12345"})
+            response = client.post(
+                "/api/v1/auth/email/verify",
+                json={"email": "student@ucentralasia.org", "code": "12345"},
+            )
             self.assertEqual(response.status_code, 422)
+
+    def test_rejects_non_uca_email_without_sending_code(self):
+        with TestClient(app) as client:
+            response = client.post("/api/v1/auth/email/request", json={"email": "student@example.com"})
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.sender.codes, {})
+
+    async def test_admin_first_password_is_kept_for_future_logins(self):
+        email = "uca_marketplace_admin@admin.com"
+        with TestClient(app) as client:
+            requested = client.post("/api/v1/auth/email/request", json={"email": email})
+            self.assertEqual(requested.status_code, 202)
+            self.assertTrue(requested.json()["requires_password"])
+            self.assertNotIn(email, self.sender.codes)
+
+            first = client.post("/api/v1/auth/email/verify", json={"email": email, "code": "first-password"})
+            self.assertEqual(first.status_code, 200, first.text)
+            self.assertTrue(first.json()["is_new_user"])
+
+            wrong = client.post("/api/v1/auth/email/verify", json={"email": email, "code": "other-password"})
+            self.assertEqual(wrong.status_code, 401)
+
+            again = client.post("/api/v1/auth/email/verify", json={"email": email, "code": "first-password"})
+            self.assertEqual(again.status_code, 200)
+            self.assertFalse(again.json()["is_new_user"])
+
+        async with TestingSessionLocal() as db:
+            admin = (await db.execute(select(Profile).where(Profile.email == email))).scalars().one()
+            self.assertNotEqual(admin.password_hash, "first-password")

@@ -13,6 +13,11 @@ from app.db.session import get_db
 
 security = HTTPBearer(auto_error=False)
 ALGORITHM = "HS256"
+ADMIN_EMAIL = "uca_marketplace_admin@admin.com"
+
+
+def is_admin_email(email: str) -> bool:
+    return email.strip().lower() == ADMIN_EMAIL
 
 
 def _secret() -> str:

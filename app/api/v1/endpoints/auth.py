@@ -7,19 +7,24 @@ import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 
+from argon2 import PasswordHasher
+from argon2.exceptions import VerificationError
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.email import EmailDeliveryError, EmailSender, get_email_sender
-from app.core.security import create_access_token
+from app.core.security import ADMIN_EMAIL, create_access_token, is_admin_email
 from app.db.models import EmailLoginChallenge, Profile
 from app.db.session import get_db
 
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
 NAME_PATTERN = re.compile(r"^([a-zA-Z]+)\.([a-zA-Z]+)_\d+$")
+LOGIN_CODE_PATTERN = re.compile(r"^\d{6}$")
+UCA_EMAIL_DOMAIN = "ucentralasia.org"
+password_hasher = PasswordHasher()
 
 
 class EmailRequest(BaseModel):
@@ -27,13 +32,16 @@ class EmailRequest(BaseModel):
 
 
 class EmailVerify(EmailRequest):
-    code: str = Field(pattern=r"^\d{6}$")
+    # This field carries the emailed code for students and the password for the
+    # reserved admin account, allowing both to use the same sign-in form/API.
+    code: str = Field(min_length=1, max_length=128)
 
 
 class CodeSentResponse(BaseModel):
     message: str = "A login code has been sent."
     expires_in: int
     resend_after: int
+    requires_password: bool = False
 
 
 class TokenResponse(BaseModel):
@@ -59,6 +67,18 @@ def _name_from_email(email: str) -> str:
     return f"{match.group(1).capitalize()} {match.group(2).capitalize()}" if match else local_part
 
 
+def _is_uca_email(email: str) -> bool:
+    return email.rsplit("@", 1)[-1] == UCA_EMAIL_DOMAIN
+
+
+def _require_allowed_email(email: str) -> None:
+    if not is_admin_email(email) and not _is_uca_email(email):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only @ucentralasia.org email addresses are allowed.",
+        )
+
+
 def _as_utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
@@ -70,6 +90,14 @@ async def request_email_code(
     sender: EmailSender = Depends(get_email_sender),
 ):
     email = data.email.lower()
+    _require_allowed_email(email)
+    if is_admin_email(email):
+        return CodeSentResponse(
+            message="Enter the admin password.",
+            expires_in=0,
+            resend_after=0,
+            requires_password=True,
+        )
     now = datetime.now(UTC)
     resend_seconds = _setting("OTP_RESEND_SECONDS", 60)
     max_hourly = _setting("OTP_MAX_SENDS_PER_HOUR", 5)
@@ -131,6 +159,36 @@ async def request_email_code(
 @router.post("/email/verify", response_model=TokenResponse)
 async def verify_email_code(data: EmailVerify, db: AsyncSession = Depends(get_db)):
     email = data.email.lower()
+    _require_allowed_email(email)
+    if is_admin_email(email):
+        profile = (await db.execute(select(Profile).where(Profile.email == ADMIN_EMAIL))).scalars().first()
+        is_new_user = profile is None
+        if profile is None:
+            profile = Profile(
+                auth_id=str(uuid.uuid4()),
+                email=ADMIN_EMAIL,
+                full_name="Marketplace Admin",
+                password_hash=password_hasher.hash(data.code),
+            )
+            db.add(profile)
+        elif profile.password_hash is None:
+            profile.password_hash = password_hasher.hash(data.code)
+        else:
+            try:
+                password_hasher.verify(profile.password_hash, data.code)
+            except VerificationError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid admin password.",
+                ) from exc
+        await db.commit()
+        return TokenResponse(
+            access_token=create_access_token(profile.auth_id, profile.email),
+            is_new_user=is_new_user,
+        )
+
+    if not LOGIN_CODE_PATTERN.fullmatch(data.code):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Enter a 6-digit login code.")
     challenge = (
         (
             await db.execute(
