@@ -423,4 +423,6 @@ async def websocket_endpoint(
             await manager.broadcast(message_data, room_id)
 
     except WebSocketDisconnect:
+        pass
+    finally:
         manager.disconnect(websocket, room_id, user.id)

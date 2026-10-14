@@ -233,10 +233,3 @@ class TestApiChats(unittest.TestCase):
                 self.assertEqual(message["text"], "Hello Seller!")
                 self.assertEqual(message["sender_id"], str(mock_buyer.id))
                 self.assertEqual(message["room_id"], room_id)
-
-        # Let the websocket's background portal finish tearing down before
-        # asyncTearDown's drop_all touches the shared connection — otherwise
-        # the two races and drop_all can hit "no active connection".
-        import time
-
-        time.sleep(1.0)
