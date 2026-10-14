@@ -68,6 +68,28 @@ def _upload(contents: bytes, object_name: str, content_type: str) -> str:
     return f"{public_url}/{bucket}/{object_name}"
 
 
+def _delete_objects(object_names: list[str]) -> None:
+    endpoint = os.getenv("S3_ENDPOINT", "storage:8333")
+    access_key = os.getenv("S3_ACCESS_KEY", "localaccess")
+    secret_key = os.getenv("S3_SECRET_KEY", "localsecret")
+    bucket = os.getenv("S3_BUCKET", "marketplace")
+    secure = os.getenv("S3_SECURE", "false").lower() in ("1", "true", "yes")
+    client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
+    for object_name in object_names:
+        client.remove_object(bucket, object_name)
+
+
+async def delete_images_from_storage(urls: list[str]) -> None:
+    """Delete only image URLs owned by this deployment's configured bucket."""
+    bucket = os.getenv("S3_BUCKET", "marketplace")
+    public_url = os.getenv("S3_PUBLIC_URL", "http://localhost/storage").rstrip("/")
+    managed_prefix = f"{public_url}/{bucket}/"
+    object_names = [url.removeprefix(managed_prefix) for url in urls if url.startswith(managed_prefix)]
+    object_names = [name for name in object_names if name]
+    if object_names:
+        await asyncio.to_thread(_delete_objects, object_names)
+
+
 async def upload_image_to_storage(file: UploadFile) -> str:
     contents = await file.read()
     if len(contents) > MAX_FILE_SIZE:

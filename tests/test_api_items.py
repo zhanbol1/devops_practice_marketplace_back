@@ -201,9 +201,10 @@ class TestApiItems(unittest.IsolatedAsyncioTestCase):
                 f"/api/v1/items/{item_id}",
                 headers={"Authorization": "Bearer mock-token"},
             )
-            self.assertEqual(response.status_code, 200)
-            data = response.json()
-            self.assertEqual(data["status"], "archived")
+            self.assertEqual(response.status_code, 204)
+
+        async with TestingSessionLocal() as session:
+            self.assertIsNone(await session.get(Item, item_id))
 
     async def test_admin_can_delete_another_users_item(self):
         global mock_user
@@ -239,8 +240,9 @@ class TestApiItems(unittest.IsolatedAsyncioTestCase):
                 f"/api/v1/items/{item_id}",
                 headers={"Authorization": "Bearer mock-token"},
             )
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["status"], "archived")
+        self.assertEqual(response.status_code, 204, response.text)
+        async with TestingSessionLocal() as session:
+            self.assertIsNone(await session.get(Item, item_id))
 
     async def test_list_items_search_filter_pagination(self):
         async with TestingSessionLocal() as session:

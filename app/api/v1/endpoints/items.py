@@ -6,6 +6,7 @@ from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
 
 from app.core.security import get_current_user, is_admin_email
+from app.core.storage import delete_images_from_storage
 from app.db.models import Item, ItemStatus, Profile
 from app.db.session import get_db
 from app.schemas.item import ItemCreate, ItemResponse, ItemUpdate
@@ -125,7 +126,7 @@ async def update_item(
     return item
 
 
-@router.delete("/{item_id}", response_model=ItemResponse)
+@router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_item(
     item_id: uuid.UUID,
     current_user: Profile = Depends(get_current_user),
@@ -142,15 +143,12 @@ async def delete_item(
     if item.seller_id != current_user.id and not is_admin_email(current_user.email):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized to archive this item",
+            detail="Not authorized to delete this item",
         )
 
-    # Soft delete: change status to archived
-    item.status = ItemStatus.archived
-    db.add(item)
+    await delete_images_from_storage(item.images)
+    await db.delete(item)
     await db.commit()
-    await db.refresh(item)
-    return item
 
 
 @router.post("/{item_id}/favorite", status_code=status.HTTP_200_OK)

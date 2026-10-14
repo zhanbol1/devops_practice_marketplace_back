@@ -101,3 +101,16 @@ docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > m
 
 Do not use `docker compose down --volumes` in production; it deletes the named
 data volumes. Test restoration before relying on any backup process.
+
+## Purge listings archived by older releases
+
+After deploying the permanent-deletion release, run this once to delete image
+objects and database records for listings that were previously archived:
+
+```bash
+docker compose exec web python -m app.maintenance.purge_archived_items
+```
+
+The command only removes image objects belonging to the configured
+`S3_PUBLIC_URL` and `S3_BUCKET`. It then permanently deletes the archived item
+rows and their related favorites, chats, and messages.
