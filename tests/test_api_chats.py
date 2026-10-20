@@ -79,17 +79,8 @@ class TestApiChats(unittest.TestCase):
             mock_buyer = res.scalars().first()
 
     async def asyncTearDown(self):
-        await asyncio.sleep(0.5)
-        try:
-            async with engine.begin() as conn:
-                await conn.run_sync(Base.metadata.drop_all)
-        except Exception:
-            # The websocket test's background portal can still be tearing
-            # down here and race this connection with a CancelledError.
-            # Harmless: engine.dispose() below destroys the :memory: DB
-            # outright, so a skipped drop_all doesn't leak state to the
-            # next test either way.
-            pass
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.drop_all)
         await engine.dispose()
 
     def test_create_and_list_chat_rooms(self):

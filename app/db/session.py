@@ -1,8 +1,9 @@
-import asyncio
 import os
 import sys
-from typing import AsyncGenerator, Generator
+from contextlib import asynccontextmanager
+from typing import AsyncGenerator, AsyncIterator, Generator
 
+from anyio import CancelScope
 from dotenv import find_dotenv, load_dotenv
 
 # Load environment variables from global .env
@@ -64,16 +65,28 @@ AsyncSessionLocal = async_sessionmaker(
 )
 
 
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    async with AsyncSessionLocal() as session:
-        try:
-            yield session
+@asynccontextmanager
+async def session_scope(factory: async_sessionmaker[AsyncSession]) -> AsyncIterator[AsyncSession]:
+    session = factory()
+    try:
+        yield session
+        with CancelScope(shield=True):
             await session.commit()
-        except Exception:
+    except BaseException:
+        # Starlette cancels WebSocket tasks with an AnyIO cancel scope. Cleanup
+        # must finish in that same task; asyncio.shield can leave an orphaned
+        # close task behind when cancellation is repeatedly delivered.
+        with CancelScope(shield=True):
             await session.rollback()
-            raise
-        finally:
-            await asyncio.shield(session.close())
+        raise
+    finally:
+        with CancelScope(shield=True):
+            await session.close()
+
+
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    async with session_scope(AsyncSessionLocal) as session:
+        yield session
 
 
 def get_sync_db() -> Generator:
