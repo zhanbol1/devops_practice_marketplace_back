@@ -4,7 +4,7 @@ import asyncio
 
 from sqlalchemy import select
 
-from app.core.storage import delete_images_from_storage
+from app.core.listings import delete_listing
 from app.db.models import Item, ItemStatus
 from app.db.session import AsyncSessionLocal, async_engine
 
@@ -14,8 +14,7 @@ async def purge_archived_items() -> int:
         result = await session.execute(select(Item).where(Item.status == ItemStatus.archived))
         items = list(result.scalars().all())
         for item in items:
-            await delete_images_from_storage(item.images)
-            await session.delete(item)
+            await delete_listing(session, item)
         await session.commit()
         return len(items)
 

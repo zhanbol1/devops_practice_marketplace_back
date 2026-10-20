@@ -23,6 +23,7 @@ class MessageCreate(MessageBase):
 class MessageResponse(MessageBase):
     model_config = ConfigDict(from_attributes=True)
 
+    image_deleted: bool = False
     id: uuid.UUID
     room_id: uuid.UUID
     sender_id: uuid.UUID
@@ -33,12 +34,12 @@ class ChatRoomResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    item_id: uuid.UUID
+    item_id: uuid.UUID | None
     buyer_id: uuid.UUID
     seller_id: uuid.UUID
     created_at: datetime
     updated_at: datetime
-    item: ItemResponse
+    item: ItemResponse | None
     last_message: MessageResponse | None = None
     unread_count: int = 0
 

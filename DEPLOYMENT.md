@@ -38,6 +38,24 @@ the configured domain. `ACME_EMAIL` is used for certificate account notices.
 
 ## Deploy
 
+### Existing installations and data migrations
+
+Back up PostgreSQL and `storage_data` before upgrading an older installation.
+The migration history includes these irreversible data changes:
+
+- `k9f0a1b2c3d4` truncates profiles and related application data and deletes every
+  object in the configured S3 bucket when introducing passwordless sign-in.
+- `l0a1b2c3d4e5` deletes accounts outside `@ucentralasia.org`, except the reserved
+  admin, and their related database records.
+- `m1b2c3d4e5f6` clears the reserved admin's password hash. The next password
+  submitted to `/api/v1/auth/email/verify` for that account becomes its password.
+
+These run once when upgrading past each revision. Review the pending revisions
+before starting Compose, which applies migrations automatically. Initialize the
+reserved admin password before exposing a new or reset installation publicly.
+
+### Start the stack
+
 ```bash
 docker compose config --quiet
 docker compose build --pull
@@ -113,4 +131,20 @@ docker compose exec web python -m app.maintenance.purge_archived_items
 
 The command only removes image objects belonging to the configured
 `S3_PUBLIC_URL` and `S3_BUCKET`. It then permanently deletes the archived item
-rows and their related favorites, chats, and messages.
+rows and their related favorites. Chats and messages are preserved; messages
+that referenced the removed photos show a deleted-image marker.
+
+## Preserve chats after listing deletion
+
+Migration `n2c3d4e5f6a7` changes the listing reference in chat rooms to nullable
+with `ON DELETE SET NULL`, and adds `messages.image_deleted`. Apply it before
+running the updated API (the Compose migration service does this automatically).
+Deploy the updated Flutter client as well: chat responses can now contain null
+`item_id` and `item`, and message responses include `image_deleted`.
+
+Deleting a listing still removes the listing, its managed photos, and favorites.
+Existing chat participants retain their messages and can continue chatting.
+Photos from that listing are labeled `Deleted image`, including photos in a
+thread since reused for another listing. Previously deleted chats cannot be
+recovered by this migration. Downgrading is refused while chats with null
+listing references exist, to avoid discarding those conversations.

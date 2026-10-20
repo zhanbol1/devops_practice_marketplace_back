@@ -1,5 +1,7 @@
 import os
 import unittest
+from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
@@ -9,7 +11,7 @@ os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///./test.db"
 
 from app.core.security import get_current_user
 from app.db.base import Base
-from app.db.models import Item, ItemStatus, Profile
+from app.db.models import ChatRoom, Item, ItemStatus, Message, Profile
 from app.db.session import get_db
 from app.main import app
 
@@ -243,6 +245,73 @@ class TestApiItems(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 204, response.text)
         async with TestingSessionLocal() as session:
             self.assertIsNone(await session.get(Item, item_id))
+
+    async def test_delete_listing_preserves_chat_and_marks_its_photo(self):
+        await self._check_chat_after_listing_deletion(reused_for_another_item=False)
+
+    async def test_delete_old_listing_marks_photo_in_reused_chat(self):
+        await self._check_chat_after_listing_deletion(reused_for_another_item=True)
+
+    async def _check_chat_after_listing_deletion(self, *, reused_for_another_item):
+        photo = "https://marketplace.example.com/storage/marketplace/items/deleted.png"
+        other_photo = "https://marketplace.example.com/storage/marketplace/items/retained.png"
+        async with TestingSessionLocal() as session:
+            buyer = Profile(auth_id="chat-buyer", email="buyer@ucentralasia.org", full_name="Buyer")
+            session.add(buyer)
+            await session.flush()
+            item = Item(seller_id=mock_user.id, title="Delete me", price=10, images=[photo])
+            other_item = Item(seller_id=mock_user.id, title="Keep me", price=20, images=[other_photo])
+            session.add_all([item, other_item])
+            await session.flush()
+            room = ChatRoom(
+                item_id=other_item.id if reused_for_another_item else item.id,
+                buyer_id=buyer.id,
+                seller_id=mock_user.id,
+            )
+            session.add(room)
+            await session.flush()
+            messages = [
+                Message(room_id=room.id, sender_id=buyer.id, text="Keep this text"),
+                Message(room_id=room.id, sender_id=mock_user.id, text="Other photo", image_url=other_photo),
+                Message(room_id=room.id, sender_id=buyer.id, text="Photo question", image_url=photo),
+            ]
+            for index, message in enumerate(messages):
+                message.created_at = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=index)
+            session.add_all(messages)
+            await session.commit()
+            item_id, room_id, other_id = item.id, room.id, other_item.id
+
+        with TestClient(app) as client:
+            with patch("app.core.listings.delete_images_from_storage", new_callable=AsyncMock) as delete_images:
+                response = client.delete(f"/api/v1/items/{item_id}")
+                self.assertEqual(response.status_code, 204, response.text)
+                delete_images.assert_awaited_once_with([photo])
+            self.assertEqual(client.get(f"/api/v1/items/{item_id}").status_code, 404)
+            rooms = client.get("/api/v1/chats").json()
+            self.assertEqual(len(rooms), 1)
+            self.assertEqual(rooms[0]["id"], str(room_id))
+            self.assertEqual(rooms[0]["item_id"], str(other_id) if reused_for_another_item else None)
+            self.assertEqual(rooms[0]["item"] is None, not reused_for_another_item)
+            self.assertTrue(rooms[0]["last_message"]["image_deleted"])
+            self.assertIsNone(rooms[0]["last_message"]["image_url"])
+
+            # Both participants retain their history.
+            app.dependency_overrides[get_current_user] = lambda: buyer
+            history = client.get(f"/api/v1/chats/{room_id}/messages")
+            self.assertEqual(history.status_code, 200, history.text)
+            by_text = {message["text"]: message for message in history.json()}
+            self.assertEqual(len(by_text), 3)
+            self.assertTrue(by_text["Photo question"]["image_deleted"])
+            self.assertIsNone(by_text["Photo question"]["image_url"])
+            self.assertFalse(by_text["Other photo"]["image_deleted"])
+            self.assertEqual(by_text["Other photo"]["image_url"], other_photo)
+            self.assertFalse(by_text["Keep this text"]["image_deleted"])
+            self.assertEqual(client.get("/api/v1/chats").json()[0]["id"], str(room_id))
+
+        async with TestingSessionLocal() as session:
+            self.assertIsNotNone(await session.get(ChatRoom, room_id))
+            self.assertIsNone(await session.get(Item, item_id))
+            self.assertIsNotNone(await session.get(Item, other_id))
 
     async def test_list_items_search_filter_pagination(self):
         async with TestingSessionLocal() as session:

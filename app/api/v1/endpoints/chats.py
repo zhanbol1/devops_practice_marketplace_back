@@ -135,6 +135,7 @@ async def create_chat_room(
             sender_id=db_message.sender_id,
             text=db_message.text,
             image_url=db_message.image_url,
+            image_deleted=db_message.image_deleted,
             created_at=db_message.created_at,
         )
     else:
@@ -149,6 +150,7 @@ async def create_chat_room(
                 sender_id=last_msg.sender_id,
                 text=last_msg.text,
                 image_url=last_msg.image_url,
+                image_deleted=last_msg.image_deleted,
                 created_at=last_msg.created_at,
             )
 
@@ -214,6 +216,7 @@ async def list_chats(
                 sender_id=last_msg_data["sender_id"],
                 text=last_msg_data["text"],
                 image_url=last_msg_data.get("image_url"),
+                image_deleted=last_msg_data["image_deleted"],
                 created_at=last_msg_data["created_at"],
             )
 
@@ -418,6 +421,7 @@ async def websocket_endpoint(
                 "sender_id": str(db_message.sender_id),
                 "text": db_message.text,
                 "image_url": db_message.image_url,
+                "image_deleted": db_message.image_deleted,
                 "created_at": db_message.created_at.isoformat(),
             }
             await manager.broadcast(message_data, room_id)

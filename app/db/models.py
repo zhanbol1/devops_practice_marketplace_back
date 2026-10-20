@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     Column,
     DateTime,
     Enum,
@@ -106,7 +107,7 @@ class Item(Base):
 
     # Relationships
     seller: Mapped["Profile"] = relationship(back_populates="items")
-    chat_rooms: Mapped[list["ChatRoom"]] = relationship(back_populates="item", cascade="all, delete-orphan")
+    chat_rooms: Mapped[list["ChatRoom"]] = relationship(back_populates="item")
     favorited_by: Mapped[list["Profile"]] = relationship(secondary=user_favorites, back_populates="favorites")
 
 
@@ -115,10 +116,10 @@ class ChatRoom(Base):
     __table_args__ = (UniqueConstraint("item_id", "buyer_id", name="uq_chat_rooms_item_buyer"),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    item_id: Mapped[uuid.UUID] = mapped_column(
+    item_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("items.id", ondelete="CASCADE"),
-        nullable=False,
+        ForeignKey("items.id", ondelete="SET NULL"),
+        nullable=True,
     )
     buyer_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -145,7 +146,7 @@ class ChatRoom(Base):
     )
 
     # Relationships
-    item: Mapped["Item"] = relationship(back_populates="chat_rooms")
+    item: Mapped["Item | None"] = relationship(back_populates="chat_rooms")
     buyer: Mapped["Profile"] = relationship(foreign_keys=[buyer_id])
     seller: Mapped["Profile"] = relationship(foreign_keys=[seller_id])
     messages: Mapped[list["Message"]] = relationship(back_populates="room", cascade="all, delete-orphan")
@@ -167,6 +168,7 @@ class Message(Base):
     )
     text: Mapped[str] = mapped_column(Text, nullable=False)
     image_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    image_deleted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[DateTime] = mapped_column(
         DateTime(timezone=True),

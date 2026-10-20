@@ -211,6 +211,21 @@ class TestApiChats(unittest.TestCase):
             self.assertEqual(rooms_response.json()[0]["unread_count"], 0)
 
     @patch("app.core.security.verify_token")
+    def test_websocket_messaging_after_listing_deletion(self, mock_verify):
+        mock_verify.return_value = {"uid": mock_buyer.auth_id}
+        with TestClient(app) as client:
+            response = client.post("/api/v1/chats", json={"item_id": str(mock_item.id)})
+            self.assertEqual(response.status_code, 201, response.text)
+            room_id = response.json()["id"]
+            app.dependency_overrides[get_current_user] = lambda: mock_seller
+            self.assertEqual(client.delete(f"/api/v1/items/{mock_item.id}").status_code, 204)
+            with client.websocket_connect(f"/api/v1/chats/{room_id}/ws?token=mock-token") as websocket:
+                websocket.send_json({"text": "Still here after deletion"})
+                message = websocket.receive_json()
+                self.assertEqual(message["text"], "Still here after deletion")
+                self.assertEqual(message["room_id"], room_id)
+
+    @patch("app.core.security.verify_token")
     def test_websocket_messaging(self, mock_verify):
         # Mock token payload
         mock_verify.return_value = {"uid": "mock-buyer-uid", "email": "buyer@ucentralasia.org"}

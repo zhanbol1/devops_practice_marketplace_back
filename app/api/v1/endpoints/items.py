@@ -5,8 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
 
+from app.core.listings import delete_listing
 from app.core.security import get_current_user, is_admin_email
-from app.core.storage import delete_images_from_storage
 from app.db.models import Item, ItemStatus, Profile
 from app.db.session import get_db
 from app.schemas.item import ItemCreate, ItemResponse, ItemUpdate
@@ -146,8 +146,7 @@ async def delete_item(
             detail="Not authorized to delete this item",
         )
 
-    await delete_images_from_storage(item.images)
-    await db.delete(item)
+    await delete_listing(db, item)
     await db.commit()
 
 
